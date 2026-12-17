@@ -1,4 +1,4 @@
-export { RelationalDb } from "./db/index.js";
+export { KnowledgeGraph } from "./knowledgeGraph.js";
 export type {
   Entity,
   InsertEntity,
@@ -6,4 +6,4 @@ export type {
   InsertTopic,
   Revision,
   Topic,
-} from "./db/index.js";
+} from "./schema.js";

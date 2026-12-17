@@ -1,17 +1,26 @@
 import Database from "better-sqlite3";
 import { asc, desc, eq } from "drizzle-orm";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { fileURLToPath } from "node:url";
 import { schema } from "./schema.js";
 
 const { entities, topics, revisions, revisionSources } = schema;
 
-export class RelationalDb {
+export class KnowledgeGraph {
   private _db: BetterSQLite3Database<typeof schema>;
 
   constructor(dbPath: string) {
     const sqlite = new Database(dbPath);
     sqlite.pragma("foreign_keys = ON");
     this._db = drizzle(sqlite, { schema });
+  }
+
+  migrate() {
+    migrate(this._db, {
+      migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
+      migrationsTable: "knowledge_graph_migrations",
+    });
   }
 
   createEntity(name: string) {
