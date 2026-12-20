@@ -1,6 +1,6 @@
 import Database from "better-sqlite3";
-import { asc, desc, eq } from "drizzle-orm";
-import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
+import { asc, desc, eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { fileURLToPath } from "node:url";
 import { schema } from "./schema.js";
@@ -8,7 +8,7 @@ import { schema } from "./schema.js";
 const { entities, topics, revisions, revisionSources } = schema;
 
 export class KnowledgeGraph {
-  private _db: BetterSQLite3Database<typeof schema>;
+  private readonly _db;
 
   constructor(dbPath: string) {
     const sqlite = new Database(dbPath);
@@ -16,11 +16,20 @@ export class KnowledgeGraph {
     this._db = drizzle(sqlite, { schema });
   }
 
-  migrate() {
+  migrate(): boolean {
+    // Drizzle inserts a history row for each applied migration, including schema-only changes.
+    const changes = () =>
+      this._db.get<{ count: number }>(sql`SELECT total_changes() AS count`).count;
+    const before = changes();
     migrate(this._db, {
       migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
       migrationsTable: "knowledge_graph_migrations",
     });
+    return changes() > before;
+  }
+
+  async backup(destination: string) {
+    await this._db.$client.backup(destination);
   }
 
   createEntity(name: string) {
