@@ -29,8 +29,9 @@ const topics: Topic[] = db.getTopics(1);
 
 The package exports ES modules and TypeScript declarations. The consumer supplies
 the database path. Call `db.migrate()` explicitly to create tables and apply pending
-migrations. Migration files are included in the package and resolved relative to
-the library, independent of the consumer's working directory.
+migrations. It returns `true` if at least one migration ran and `false` if the
+database was already up to date. Migration files are included in the package and
+resolved relative to the library, independent of the consumer's working directory.
 
 The initial migration assumes any existing graph tables match the current schema.
 It preserves those tables and their data and can run again if migration history
@@ -40,3 +41,14 @@ in `knowledge_graph_migrations`, separate from other applications' Drizzle histo
 After changing the schema, run `npm run db:generate -- --name <change>` and review
 the generated SQL before packaging. Future migrations must be evaluated separately
 for safe reruns; Drizzle normally tracks and applies each migration once.
+
+## Backups
+
+```ts
+await db.backup("/path/to/knowledge-backup.db");
+```
+
+This saves a snapshot of the entire SQLite database, including migration history.
+Use a separate file in an existing directory. Reusing a backup path replaces the
+previous snapshot. Await the backup before making changes you want to exclude.
+The caller controls timing and retention and handles any errors.
