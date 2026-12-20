@@ -21,7 +21,7 @@ afterEach(() => {
 
 it("initializes a fresh database and preserves revisions and JSON sources across reruns", () => {
   const db = new KnowledgeGraph(databasePath());
-  db.migrate();
+  expect(db.migrate()).toBe(true);
   const entity = db.createEntity("Project");
   const topic = db.createTopic(entity.id, "Architecture");
   const sources = [
@@ -36,7 +36,7 @@ it("initializes a fresh database and preserves revisions and JSON sources across
   });
   const second = db.addRevision({ topicId: topic.id, content: "Updated", conclusion: "Current" });
 
-  db.migrate();
+  expect(db.migrate()).toBe(false);
   expect(db.getTopic(topic.id)?.conclusion).toBe("Current");
   expect(db.getRevisions(topic.id)).toEqual([
     { ...first, sources },
@@ -55,7 +55,7 @@ it("adopts matching existing tables without changing their data or unrelated tab
     INSERT INTO __drizzle_migrations VALUES ('other application');
   `);
   const db = new KnowledgeGraph(path);
-  db.migrate();
+  expect(db.migrate()).toBe(true);
   expect(db.getEntities()).toEqual([
     { id: 42, name: "Existing", createdAt: "created", updatedAt: "updated" },
   ]);
@@ -82,7 +82,8 @@ it("recreates lost migration history without deleting existing knowledge", () =>
   const sqlite = new Database(path);
   sqlite.exec("DROP TABLE knowledge_graph_migrations");
 
-  db.migrate();
+  expect(db.migrate()).toBe(true);
+  expect(db.migrate()).toBe(false);
   expect(db.getRevisions(topic.id)).toEqual(before);
   expect(db.getTopic(topic.id)?.conclusion).toBe("Understanding");
   expect(sqlite.prepare("SELECT * FROM knowledge_graph_migrations").all()).toHaveLength(1);
