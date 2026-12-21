@@ -1,7 +1,8 @@
 import Database from "better-sqlite3";
-import { asc, desc, eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { asc, eq, getTableColumns, sql } from "drizzle-orm";
+import { BetterSQLiteSession, drizzle } from "drizzle-orm/better-sqlite3";
+import { readMigrationFiles } from "drizzle-orm/migrator";
+import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import { fileURLToPath } from "node:url";
 import { schema } from "./schema.js";
 
@@ -21,10 +22,22 @@ export class KnowledgeGraph {
     const changes = () =>
       this._db.get<{ count: number }>(sql`SELECT total_changes() AS count`).count;
     const before = changes();
-    migrate(this._db, {
+    const config = {
       migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
       migrationsTable: "knowledge_graph_migrations",
-    });
+    };
+    const migrations = readMigrationFiles(config);
+    // If history was lost, let Drizzle record 0001 without repeating its ALTERs.
+    const upgraded = this._db.get(sql`
+      SELECT 1 FROM pragma_table_info('topics') WHERE name = 'current_revision_id'
+        AND EXISTS (SELECT 1 FROM pragma_table_info('revisions') WHERE name = 'conclusion')
+        AND NOT EXISTS (SELECT 1 FROM pragma_table_info('topics') WHERE name = 'conclusion')
+    `);
+    if (upgraded) migrations[1].sql = [];
+
+    const dialect = new SQLiteSyncDialect();
+    const session = new BetterSQLiteSession(this._db.$client, dialect, undefined);
+    dialect.migrate(migrations, session, config);
     return changes() > before;
   }
 
@@ -47,24 +60,27 @@ export class KnowledgeGraph {
 
   createTopic(entityId: number, name: string) {
     const now = new Date().toISOString();
-    return this._db
+    const topic = this._db
       .insert(topics)
       .values({ entityId, name, createdAt: now, updatedAt: now })
       .returning()
       .get();
+    return { ...topic, conclusion: null };
+  }
+
+  private selectTopics() {
+    return this._db
+      .select({ ...getTableColumns(topics), conclusion: revisions.conclusion })
+      .from(topics)
+      .leftJoin(revisions, eq(topics.currentRevisionId, revisions.id));
   }
 
   getTopics(entityId: number) {
-    return this._db
-      .select()
-      .from(topics)
-      .where(eq(topics.entityId, entityId))
-      .orderBy(asc(topics.id))
-      .all();
+    return this.selectTopics().where(eq(topics.entityId, entityId)).orderBy(asc(topics.id)).all();
   }
 
   getTopic(id: number) {
-    return this._db.select().from(topics).where(eq(topics.id, id)).get();
+    return this.selectTopics().where(eq(topics.id, id)).get();
   }
 
   addRevision(update: {
@@ -73,12 +89,14 @@ export class KnowledgeGraph {
     conclusion: string;
     sources?: { kind: string; locator: unknown }[];
   }) {
+    if (typeof update.conclusion !== "string")
+      throw new TypeError("A revision requires a conclusion");
+
     return this._db.transaction((tx) => {
-      const previous = tx
-        .select({ id: revisions.id })
-        .from(revisions)
-        .where(eq(revisions.topicId, update.topicId))
-        .orderBy(desc(revisions.id))
+      const topic = tx
+        .select({ currentRevisionId: topics.currentRevisionId })
+        .from(topics)
+        .where(eq(topics.id, update.topicId))
         .get();
       const now = new Date().toISOString();
       const revision = tx
@@ -86,7 +104,8 @@ export class KnowledgeGraph {
         .values({
           topicId: update.topicId,
           content: update.content,
-          previousRevisionId: previous?.id,
+          conclusion: update.conclusion,
+          previousRevisionId: topic?.currentRevisionId,
           createdAt: now,
         })
         .returning()
@@ -105,7 +124,7 @@ export class KnowledgeGraph {
       }
 
       tx.update(topics)
-        .set({ conclusion: update.conclusion, updatedAt: now })
+        .set({ currentRevisionId: revision.id, updatedAt: now })
         .where(eq(topics.id, update.topicId))
         .run();
       return revision;

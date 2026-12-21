@@ -33,14 +33,31 @@ migrations. It returns `true` if at least one migration ran and `false` if the
 database was already up to date. Migration files are included in the package and
 resolved relative to the library, independent of the consumer's working directory.
 
-The initial migration assumes any existing graph tables match the current schema.
-It preserves those tables and their data and can run again if migration history
-is removed. It does not convert the old span-based source schema. History is kept
-in `knowledge_graph_migrations`, separate from other applications' Drizzle history.
+Migration history is kept in `knowledge_graph_migrations`, separate from other
+applications' Drizzle history. The first two migrations can recreate lost history
+for matching graph tables. They do not convert the old span-based source schema.
 
 After changing the schema, run `npm run db:generate -- --name <change>` and review
 the generated SQL before packaging. Future migrations must be evaluated separately
 for safe reruns; Drizzle normally tracks and applies each migration once.
+
+## Topics and revisions
+
+A new topic has `currentRevisionId: null` and `conclusion: null`. Each call to
+`addRevision()` records the observation or reasoning in `content` and requires
+the resulting understanding in `conclusion`. The new revision links to the
+topic's previous current revision via `previousRevisionId`. In one transaction
+the graph saves the revision and its sources, then updates the topic's pointer
+and timestamp. Earlier revisions stay intact.
+
+`getTopic()` and `getTopics()` return the current revision's conclusion directly
+on the topic. `getRevisions()` returns the history in ascending ID order with
+each revision's conclusion and sources.
+
+When upgrading, each existing topic's conclusion moves to its highest-ID
+revision. Earlier revisions have a null conclusion because the original schema
+only kept the latest one. A topic with a conclusion and no revision stops the
+migration so the conclusion can be recovered.
 
 ## Backups
 

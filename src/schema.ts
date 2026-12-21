@@ -16,13 +16,13 @@ export const topics = sqliteTable("topics", {
     .notNull()
     .references(() => entities.id),
   name: text("name").notNull(),
-  conclusion: text("conclusion"),
+  currentRevisionId: integer("current_revision_id").references((): AnySQLiteColumn => revisions.id),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
 
 export type InsertTopic = typeof topics.$inferInsert;
-export type Topic = typeof topics.$inferSelect;
+export type Topic = typeof topics.$inferSelect & { conclusion: string | null };
 
 export const revisions = sqliteTable("revisions", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -30,13 +30,14 @@ export const revisions = sqliteTable("revisions", {
     .notNull()
     .references(() => topics.id),
   content: text("content").notNull(),
+  conclusion: text("conclusion"),
   previousRevisionId: integer("previous_revision_id").references(
     (): AnySQLiteColumn => revisions.id,
   ),
   createdAt: text("created_at").notNull(),
 });
 
-export type InsertRevision = typeof revisions.$inferInsert;
+export type InsertRevision = typeof revisions.$inferInsert & { conclusion: string };
 export type Revision = typeof revisions.$inferSelect;
 
 export const revisionSources = sqliteTable(
