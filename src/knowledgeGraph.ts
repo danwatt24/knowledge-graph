@@ -4,9 +4,9 @@ import { BetterSQLiteSession, drizzle } from "drizzle-orm/better-sqlite3";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import { fileURLToPath } from "node:url";
-import { schema } from "./schema.js";
+import { type InsertSource, schema, type Source, type SourceOwner } from "./schema.js";
 
-const { entities, topics, revisions, revisionSources } = schema;
+const { entities, topics, revisions, sources } = schema;
 
 export class KnowledgeGraph {
   private readonly _db;
@@ -83,11 +83,22 @@ export class KnowledgeGraph {
     return this.selectTopics().where(eq(topics.id, id)).get();
   }
 
+  addSource(source: InsertSource) {
+    return this._db.insert(sources).values(source).returning().get();
+  }
+
+  getSources({ entityId, topicId, revisionId }: SourceOwner) {
+    const query = this._db.select().from(sources).orderBy(asc(sources.kind), asc(sources.id));
+    if (entityId !== undefined) return query.where(eq(sources.entityId, entityId)).all();
+    if (topicId !== undefined) return query.where(eq(sources.topicId, topicId)).all();
+    return query.where(eq(sources.revisionId, revisionId)).all();
+  }
+
   addRevision(update: {
     topicId: number;
     content: string;
     conclusion: string;
-    sources?: { kind: string; locator: unknown }[];
+    sources?: Pick<Source, "kind" | "locator">[];
   }) {
     if (typeof update.conclusion !== "string")
       throw new TypeError("A revision requires a conclusion");
@@ -112,7 +123,7 @@ export class KnowledgeGraph {
         .get();
 
       if (update.sources?.length) {
-        tx.insert(revisionSources)
+        tx.insert(sources)
           .values(
             update.sources.map((source) => ({
               revisionId: revision.id,
@@ -138,21 +149,21 @@ export class KnowledgeGraph {
       .where(eq(revisions.topicId, topicId))
       .orderBy(asc(revisions.id))
       .all();
-    const sources = this._db
+    const revisionSources = this._db
       .select({
-        revisionId: revisionSources.revisionId,
-        kind: revisionSources.kind,
-        locator: revisionSources.locator,
+        revisionId: sources.revisionId,
+        kind: sources.kind,
+        locator: sources.locator,
       })
-      .from(revisionSources)
-      .innerJoin(revisions, eq(revisionSources.revisionId, revisions.id))
+      .from(sources)
+      .innerJoin(revisions, eq(sources.revisionId, revisions.id))
       .where(eq(revisions.topicId, topicId))
-      .orderBy(asc(revisionSources.kind))
+      .orderBy(asc(sources.kind), asc(sources.id))
       .all();
 
     return history.map((revision) => ({
       ...revision,
-      sources: sources
+      sources: revisionSources
         .filter((source) => source.revisionId === revision.id)
         .map(({ kind, locator }) => ({ kind, locator })),
     }));

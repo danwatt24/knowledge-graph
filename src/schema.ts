@@ -1,4 +1,12 @@
-import { type AnySQLiteColumn, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import {
+  type AnySQLiteColumn,
+  check,
+  index,
+  integer,
+  sqliteTable,
+  text,
+} from "drizzle-orm/sqlite-core";
 
 export const entities = sqliteTable("entities", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -40,21 +48,37 @@ export const revisions = sqliteTable("revisions", {
 export type InsertRevision = typeof revisions.$inferInsert & { conclusion: string };
 export type Revision = typeof revisions.$inferSelect;
 
-export const revisionSources = sqliteTable(
-  "revision_sources",
+export const sources = sqliteTable(
+  "sources",
   {
-    revisionId: integer("revision_id")
-      .notNull()
-      .references(() => revisions.id),
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    entityId: integer("entity_id").references(() => entities.id),
+    topicId: integer("topic_id").references(() => topics.id),
+    revisionId: integer("revision_id").references(() => revisions.id),
     kind: text("kind").notNull(),
     locator: text("locator", { mode: "json" }).notNull(),
   },
-  (table) => [index("revision_sources_revision_kind_idx").on(table.revisionId, table.kind)],
+  (table) => [
+    check(
+      "sources_one_owner",
+      sql`(${table.entityId} IS NOT NULL) + (${table.topicId} IS NOT NULL) + (${table.revisionId} IS NOT NULL) = 1`,
+    ),
+    index("sources_entity_kind_idx").on(table.entityId, table.kind),
+    index("sources_topic_kind_idx").on(table.topicId, table.kind),
+    index("sources_revision_kind_idx").on(table.revisionId, table.kind),
+  ],
 );
+
+export type SourceOwner =
+  | { entityId: number; topicId?: never; revisionId?: never }
+  | { entityId?: never; topicId: number; revisionId?: never }
+  | { entityId?: never; topicId?: never; revisionId: number };
+export type Source = typeof sources.$inferSelect;
+export type InsertSource = SourceOwner & Pick<Source, "kind" | "locator">;
 
 export const schema = {
   entities,
   topics,
   revisions,
-  revisionSources,
+  sources,
 };

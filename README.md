@@ -34,7 +34,7 @@ database was already up to date. Migration files are included in the package and
 resolved relative to the library, independent of the consumer's working directory.
 
 Migration history is kept in `knowledge_graph_migrations`, separate from other
-applications' Drizzle history. The first two migrations can recreate lost history
+applications' Drizzle history. The first three migrations can recreate lost history
 for matching graph tables. They do not convert the old span-based source schema.
 
 After changing the schema, run `npm run db:generate -- --name <change>` and review
@@ -58,6 +58,27 @@ When upgrading, each existing topic's conclusion moves to its highest-ID
 revision. Earlier revisions have a null conclusion because the original schema
 only kept the latest one. A topic with a conclusion and no revision stops the
 migration so the conclusion can be recovered.
+
+## Sources
+
+Each source belongs to exactly one entity, topic, or revision. An owner can
+have multiple sources, including several of the same kind. The caller defines
+the `kind` and supplies a JSON-serializable `locator`.
+
+```ts
+const project = db.createEntity("Project");
+const topic = db.createTopic(project.id, "Architecture");
+db.addSource({ entityId: project.id, kind: "repository", locator: { path: "./project" } });
+db.addSource({ topicId: topic.id, kind: "file", locator: { path: "README.md" } });
+const files = db.getSources({ topicId: topic.id });
+```
+
+Use `{ revisionId }` to attach or retrieve sources for an existing revision.
+`getSources()` returns only the requested owner's sources, ordered by kind
+then ID. Each result includes its ID and owner columns. `addRevision()` still
+accepts `sources` as an array of `{ kind, locator }` objects and `getRevisions()`
+returns that same format. The migration preserves existing revision links
+and locators.
 
 ## Backups
 

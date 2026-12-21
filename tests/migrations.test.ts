@@ -80,7 +80,7 @@ it("adopts matching existing tables without changing their data or unrelated tab
   expect(sqlite.prepare("SELECT * FROM __drizzle_migrations").all()).toEqual([
     { marker: "other application" },
   ]);
-  expect(sqlite.prepare("SELECT * FROM knowledge_graph_migrations").all()).toHaveLength(2);
+  expect(sqlite.prepare("SELECT * FROM knowledge_graph_migrations").all()).toHaveLength(3);
   sqlite.close();
 });
 
@@ -90,6 +90,7 @@ it("recreates lost migration history without deleting existing knowledge", () =>
   db.migrate();
   const entity = db.createEntity("Preserved");
   const topic = db.createTopic(entity.id, "Evidence");
+  const file = db.addSource({ topicId: topic.id, kind: "file", locator: "README.md" });
   db.addRevision({
     topicId: topic.id,
     content: "Observation",
@@ -103,8 +104,9 @@ it("recreates lost migration history without deleting existing knowledge", () =>
   expect(db.migrate()).toBe(true);
   expect(db.migrate()).toBe(false);
   expect(db.getRevisions(topic.id)).toEqual(before);
+  expect(db.getSources({ topicId: topic.id })).toEqual([file]);
   expect(db.getTopic(topic.id)?.conclusion).toBe("Understanding");
-  expect(sqlite.prepare("SELECT * FROM knowledge_graph_migrations").all()).toHaveLength(2);
+  expect(sqlite.prepare("SELECT * FROM knowledge_graph_migrations").all()).toHaveLength(3);
   sqlite.close();
 });
 
@@ -121,7 +123,10 @@ it("moves each legacy conclusion to its latest revision and preserves the chain"
       (7, 1, 'Initial observation', NULL, 'first'),
       (8, 1, 'New evidence', 7, 'second'),
       (9, 2, 'Other evidence', NULL, 'third');
-    INSERT INTO revision_sources VALUES (7, 'conversation', '{"spanId":123}');
+    INSERT INTO revision_sources VALUES
+      (7, 'conversation', '{"spanId":123}'),
+      (7, 'conversation', '{"spanId":456}'),
+      (9, 'file', '{"path":"README.md"}');
   `);
 
   const db = new KnowledgeGraph(path);
@@ -136,10 +141,17 @@ it("moves each legacy conclusion to its latest revision and preserves the chain"
       id: 7,
       previousRevisionId: null,
       conclusion: null,
-      sources: [{ kind: "conversation", locator: { spanId: 123 } }],
+      sources: [
+        { kind: "conversation", locator: { spanId: 123 } },
+        { kind: "conversation", locator: { spanId: 456 } },
+      ],
     },
     { id: 8, previousRevisionId: 7, conclusion: "Second" },
   ]);
+  expect(db.getSources({ revisionId: 9 })).toMatchObject([
+    { entityId: null, topicId: null, revisionId: 9, kind: "file", locator: { path: "README.md" } },
+  ]);
+  expect(sqlite.pragma("table_info(revision_sources)")).toEqual([]);
   const next = db.addRevision({ topicId: 1, content: "Update", conclusion: "Third" });
   expect(next.previousRevisionId).toBe(8);
   expect(sqlite.pragma("foreign_key_check")).toEqual([]);
