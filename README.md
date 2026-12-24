@@ -33,6 +33,42 @@ migrations. It returns `true` if at least one migration ran and `false` if the
 database was already up to date. Migration files are included in the package and
 resolved relative to the library, independent of the consumer's working directory.
 
+## CLI and agent skill
+
+Run the installed executable with an explicit database path. In a built checkout
+use `node bin/knowledge-graph.js` in place of `knowledge-graph`.
+
+```sh
+knowledge-graph --db ./knowledge.db create-entity --name "Project"
+knowledge-graph --db ./knowledge.db entities
+knowledge-graph --db ./knowledge.db topics --entity 1
+```
+
+The standalone CLI opens and migrates the database, then prints the command
+result as JSON. Even a read can create or migrate the database. Backups are
+the caller's responsibility.
+
+Hosts can run the same commands on an already migrated graph. `runCommand`
+accepts command arguments without `--db` and returns `{ result, changed }`.
+`changed` is true only for successful writes. Errors propagate to the caller.
+
+```ts
+import { runCommand } from "knowledge-graph/cli";
+
+const { result, changed } = runCommand(db, process.argv.slice(2));
+if (changed) await db.backup("/path/to/snapshot.db");
+console.log(JSON.stringify(result, null, 2));
+```
+
+The [knowledge skill](skills/knowledge/SKILL.md) includes the full command set
+and guidance on maintaining conclusions and following sources. Link its
+directory into your agent's skills folder for standalone use. To supply a
+host-specific database and backup policy, expose a `knowledge` npm script in
+the host package and link its `skills/knowledge/SKILL.md` to the packaged file.
+Install the host's skill directory so the agent can find that script.
+
+## Migrations
+
 Migration history is kept in `knowledge_graph_migrations`, separate from other
 applications' Drizzle history. The first three migrations can recreate lost history
 for matching graph tables. They do not convert the old span-based source schema.
