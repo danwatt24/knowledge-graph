@@ -1,5 +1,6 @@
+#!/usr/bin/env node
 import { parseArgs } from "node:util";
-import type { KnowledgeGraph, SourceOwner } from "./index.js";
+import { KnowledgeGraph, type SourceOwner } from "./index.js";
 
 export function runCommand(db: KnowledgeGraph, argv: string[]) {
   const {
@@ -112,4 +113,16 @@ export function runCommand(db: KnowledgeGraph, argv: string[]) {
   }
 
   return { result, changed };
+}
+
+if (import.meta.main) {
+  const [flag, path, ...args] = process.argv.slice(2);
+  if (flag !== "--db" || !path || path.startsWith("--") || !args.length) {
+    throw new Error("Usage: knowledge-graph --db <path> <command> [options]");
+  }
+
+  const graph = new KnowledgeGraph(path);
+  graph.migrate();
+  const { result } = runCommand(graph, args);
+  console.log(JSON.stringify(result, null, 2));
 }

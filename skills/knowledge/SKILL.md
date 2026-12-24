@@ -19,7 +19,7 @@ Check the package two directories above it.
   `npm --silent --prefix "<absolute-package-root>" run knowledge --`.
   Use this host command for its configured database and backup policy.
 - Otherwise use `knowledge-graph --db "<absolute-db-path>"` with the intended
-  database. From a built checkout use `node "<package-root>/bin/knowledge-graph.js"`
+  database. From a built checkout use `node "<package-root>/dist/cli.js"`
   in place of `knowledge-graph`. Verify the path before use. Opening a graph
   can create or migrate it even on reads. The standalone CLI takes no backups.
 

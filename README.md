@@ -36,7 +36,8 @@ resolved relative to the library, independent of the consumer's working director
 ## CLI and agent skill
 
 Run the installed executable with an explicit database path. In a built checkout
-use `node bin/knowledge-graph.js` in place of `knowledge-graph`.
+use `node dist/cli.js` in place of `knowledge-graph`. The standalone entry point
+uses `import.meta.main` (Node.js 22.18+ on the 22.x line, or 24.2+).
 
 ```sh
 knowledge-graph --db ./knowledge.db create-entity --name "Project"
