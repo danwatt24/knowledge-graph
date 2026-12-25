@@ -13,6 +13,13 @@ If an expected database is missing or two configurations conflict, resolve
 that with the user before opening either path. Even a read can create or
 migrate a database.
 
+Check the host's instructions and write permissions for the graph and any
+automatic backups. A rule such as “do not modify files during discussions”
+can also block SQLite writes. If that conflicts with the user's intent,
+propose an exception limited to routine graph writes and automatic
+backups. Preserve restrictions on project edits and the skill's confirmation
+rules. Get the user's approval before changing host instructions.
+
 If the host supplies a command and database, keep its backup policy. Reuse
 the installed skill or register the bundled skill with that command as in
 step 3, then go to step 4. Reuse a working standalone setup the same way.

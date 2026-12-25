@@ -24,10 +24,24 @@ Check the package two directories above it.
   use. Opening a graph can create or migrate it even on reads. The standalone
   CLI takes no backups.
 
-Commands return JSON on stdout. For suspected loss, database damage, failed
-writes or backup errors, consult the host's recovery guidance (such as the
-`knowledge-recovery` skill) before retrying or restoring. A write may already
-have committed.
+Commands return JSON on stdout.
+
+## Diagnose a blocked or failed write
+
+Read the error before retrying or asking the user to intervene.
+
+- If the host blocked execution, check the approval message, active
+  instructions and sandbox paths. A file-edit restriction can cover graph
+  writes and automatic backups. Respect the restriction. If a decision is
+  needed, identify the conflicting rule and propose the narrowest change.
+- If the command ran, check which path and operation failed. Distinguish
+  filesystem permissions from SQLite errors and backup failures. A failed
+  backup can follow a successful commit. When permitted, check the graph
+  for the intended change before repeating a write.
+
+For suspected loss, database damage, failed writes or backup errors, consult
+the host's recovery guidance (such as the `knowledge-recovery` skill) before
+retrying or restoring. Never bypass a denial or weaken permissions on your own.
 
 ## Read
 
