@@ -18,10 +18,11 @@ Check the package two directories above it.
 - If that package exposes a `knowledge` npm script, replace `knowledge` with
   `npm --silent --prefix "<absolute-package-root>" run knowledge --`.
   Use this host command for its configured database and backup policy.
-- Otherwise use `knowledge-graph --db "<absolute-db-path>"` with the intended
-  database. From a built checkout use `node "<package-root>/dist/cli.js"`
-  in place of `knowledge-graph`. Verify the path before use. Opening a graph
-  can create or migrate it even on reads. The standalone CLI takes no backups.
+- Otherwise use the `xm` executable from `external-memory` with
+  `--db "<absolute-db-path>"`. From a built checkout use
+  `node "<package-root>/dist/cli.js"` in place of `xm`. Verify the path before
+  use. Opening a graph can create or migrate it even on reads. The standalone
+  CLI takes no backups.
 
 Commands return JSON on stdout. For suspected loss, database damage, failed
 writes or backup errors, consult the host's recovery guidance (such as the

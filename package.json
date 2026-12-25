@@ -1,11 +1,14 @@
 {
-  "name": "knowledge-graph",
-  "version": "1.0.0",
-  "description": "",
+  "name": "external-memory",
+  "version": "0.1.0",
+  "description": "A SQLite-backed knowledge graph that preserves current conclusions, their reasoning, and their sources.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "knowledge-graph": "./dist/cli.js"
+    "xm": "dist/cli.js"
+  },
+  "engines": {
+    "node": "^22.18.0 || >=24.2.0"
   },
   "exports": {
     ".": {
@@ -18,7 +21,9 @@
     }
   },
   "files": [
+    "AGENTS.md",
     "dist",
+    "docs",
     "migrations",
     "skills/knowledge"
   ],
@@ -34,16 +39,20 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/danwatt24/knowledge-graph.git"
+    "url": "git+https://github.com/danwatt24/external-memory.git"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "knowledge-graph",
+    "memory",
+    "sqlite",
+    "cli"
+  ],
   "license": "ISC",
   "type": "module",
   "bugs": {
-    "url": "https://github.com/danwatt24/knowledge-graph/issues"
+    "url": "https://github.com/danwatt24/external-memory/issues"
   },
-  "homepage": "https://github.com/danwatt24/knowledge-graph#readme",
+  "homepage": "https://github.com/danwatt24/external-memory#readme",
   "dependencies": {
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4"

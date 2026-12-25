@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { KnowledgeGraph } from "../src/index.js";
 
 it("backs up the graph independently of later revisions", async ({ onTestFinished }) => {
-  const directory = mkdtempSync(join(tmpdir(), "knowledge-graph-backup-"));
+  const directory = mkdtempSync(join(tmpdir(), "external-memory-backup-"));
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
   const destination = join(directory, "backup.db");
   const db = new KnowledgeGraph(":memory:");

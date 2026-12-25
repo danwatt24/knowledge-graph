@@ -8,7 +8,7 @@ import { KnowledgeGraph } from "../src/index.js";
 const directories: string[] = [];
 
 function databasePath() {
-  const directory = mkdtempSync(join(tmpdir(), "knowledge-graph-migration-"));
+  const directory = mkdtempSync(join(tmpdir(), "external-memory-migration-"));
   directories.push(directory);
   return join(directory, "knowledge.db");
 }

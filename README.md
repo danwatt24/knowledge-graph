@@ -1,129 +1,50 @@
-# knowledge-graph
+# External Memory
 
-SQLite-backed entities, topics, conclusions, revisions, and source references.
+A lightweight, SQLite-backed knowledge graph for maintaining evolving
+understanding, preserving the reasoning behind current conclusions, and
+connecting knowledge to its original sources.
 
-## Build and package
+## Get started with an agent
+
+Open this repository or the installed package in an agent that can read
+files and run local commands. Give it this prompt.
+
+> Read [AGENTS.md](AGENTS.md) and set up External Memory for this agent.
+> Reuse my existing setup if I have one. Otherwise, install the knowledge
+> skill and create a local graph outside the project. Verify it works and
+> tell me where my data lives.
+
+You'll need Node.js and npm. No plugin, MCP server, or hosted account is required.
+
+## Try the library
 
 ```sh
-npm install
-npm run build
-npm pack
+npm install external-memory
 ```
 
-`npm pack` builds automatically and produces `knowledge-graph-1.0.0.tgz`.
-Install the tarball in a consuming project:
-
-```sh
-npm install /path/to/knowledge-graph-1.0.0.tgz
-```
-
-## Use
+Try an in-memory graph, or use the [`xm` CLI](docs/usage.md#command-line).
 
 ```ts
-import { KnowledgeGraph, type Topic } from "knowledge-graph";
+import { KnowledgeGraph } from "external-memory";
 
-const db = new KnowledgeGraph("/path/to/knowledge.db");
+const db = new KnowledgeGraph(":memory:");
 db.migrate();
-const topics: Topic[] = db.getTopics(1);
+
+const project = db.createEntity("External Memory");
+const topic = db.createTopic(project.id, "Purpose");
+
+db.addRevision({
+  topicId: topic.id,
+  content: "Conversation summaries can omit decisions we need later.",
+  conclusion: "Store each topic's current conclusion in a knowledge graph.",
+});
+
+console.log(db.getTopic(topic.id)?.conclusion);
 ```
 
-The package exports ES modules and TypeScript declarations. The consumer supplies
-the database path. Call `db.migrate()` explicitly to create tables and apply pending
-migrations. It returns `true` if at least one migration ran and `false` if the
-database was already up to date. Migration files are included in the package and
-resolved relative to the library, independent of the consumer's working directory.
+## Documentation
 
-## CLI and agent skill
-
-Run the installed executable with an explicit database path. In a built checkout
-use `node dist/cli.js` in place of `knowledge-graph`. The standalone entry point
-uses `import.meta.main` (Node.js 22.18+ on the 22.x line, or 24.2+).
-
-```sh
-knowledge-graph --db ./knowledge.db create-entity --name "Project"
-knowledge-graph --db ./knowledge.db entities
-knowledge-graph --db ./knowledge.db topics --entity 1
-```
-
-The standalone CLI opens and migrates the database, then prints the command
-result as JSON. Even a read can create or migrate the database. Backups are
-the caller's responsibility.
-
-Hosts can run the same commands on an already migrated graph. `runCommand`
-accepts command arguments without `--db` and returns `{ result, changed }`.
-`changed` is true only for successful writes. Errors propagate to the caller.
-
-```ts
-import { runCommand } from "knowledge-graph/cli";
-
-const { result, changed } = runCommand(db, process.argv.slice(2));
-if (changed) await db.backup("/path/to/snapshot.db");
-console.log(JSON.stringify(result, null, 2));
-```
-
-The [knowledge skill](skills/knowledge/SKILL.md) includes the full command set
-and guidance on maintaining conclusions and following sources. Link its
-directory into your agent's skills folder for standalone use. To supply a
-host-specific database and backup policy, expose a `knowledge` npm script in
-the host package and link its `skills/knowledge/SKILL.md` to the packaged file.
-Install the host's skill directory so the agent can find that script.
-
-## Migrations
-
-Migration history is kept in `knowledge_graph_migrations`, separate from other
-applications' Drizzle history. The first three migrations can recreate lost history
-for matching graph tables. They do not convert the old span-based source schema.
-
-After changing the schema, run `npm run db:generate -- --name <change>` and review
-the generated SQL before packaging. Future migrations must be evaluated separately
-for safe reruns; Drizzle normally tracks and applies each migration once.
-
-## Topics and revisions
-
-A new topic has `currentRevisionId: null` and `conclusion: null`. Each call to
-`addRevision()` records the observation or reasoning in `content` and requires
-the resulting understanding in `conclusion`. The new revision links to the
-topic's previous current revision via `previousRevisionId`. In one transaction
-the graph saves the revision and its sources, then updates the topic's pointer
-and timestamp. Earlier revisions stay intact.
-
-`getTopic()` and `getTopics()` return the current revision's conclusion directly
-on the topic. `getRevisions()` returns the history in ascending ID order with
-each revision's conclusion and sources.
-
-When upgrading, each existing topic's conclusion moves to its highest-ID
-revision. Earlier revisions have a null conclusion because the original schema
-only kept the latest one. A topic with a conclusion and no revision stops the
-migration so the conclusion can be recovered.
-
-## Sources
-
-Each source belongs to exactly one entity, topic, or revision. An owner can
-have multiple sources, including several of the same kind. The caller defines
-the `kind` and supplies a JSON-serializable `locator`.
-
-```ts
-const project = db.createEntity("Project");
-const topic = db.createTopic(project.id, "Architecture");
-db.addSource({ entityId: project.id, kind: "repository", locator: { path: "./project" } });
-db.addSource({ topicId: topic.id, kind: "file", locator: { path: "README.md" } });
-const files = db.getSources({ topicId: topic.id });
-```
-
-Use `{ revisionId }` to attach or retrieve sources for an existing revision.
-`getSources()` returns only the requested owner's sources, ordered by kind
-then ID. Each result includes its ID and owner columns. `addRevision()` still
-accepts `sources` as an array of `{ kind, locator }` objects and `getRevisions()`
-returns that same format. The migration preserves existing revision links
-and locators.
-
-## Backups
-
-```ts
-await db.backup("/path/to/knowledge-backup.db");
-```
-
-This saves a snapshot of the entire SQLite database, including migration history.
-Use a separate file in an existing directory. Reusing a backup path replaces the
-previous snapshot. Await the backup before making changes you want to exclude.
-The caller controls timing and retention and handles any errors.
+- [Agent setup](docs/agent-setup.md) — Connect the bundled skill to a new or existing graph.
+- [Concepts](docs/concepts.md) — How entities, topics, revisions, and sources fit together.
+- [Usage](docs/usage.md) — Use the library or CLI, migrate a database, and take backups.
+- [Development](docs/development.md) — Build, test, package, and author migrations.
